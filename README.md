@@ -1,8 +1,8 @@
 # Ebb & Ember
 
-[![Best open world game](https://make.fun/badge/best-open-world-game-20261224-0000.svg)](https://make.fun/c/best-open-world-game-20261224-0000)
-[![Rank](https://make.fun/badge/best-open-world-game-20261224-0000/zeric777/ebb-and-ember/rank.svg)](https://make.fun/c/best-open-world-game-20261224-0000)
-[![Reward](https://make.fun/badge/best-open-world-game-20261224-0000/zeric777/ebb-and-ember/reward.svg)](https://make.fun/c/best-open-world-game-20261224-0000)
+[![Best open world game](https://make.fun/badge/best-open-world-game-20261224-0000.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000)
+[![Rank](https://make.fun/badge/best-open-world-game-20261224-0000/zeric777/ebb-and-ember/rank.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000/leaderboard)
+[![Reward](https://make.fun/badge/best-open-world-game-20261224-0000/zeric777/ebb-and-ember/reward.svg)](https://make.fun/bounty/best-open-world-game-20261224-0000)
 
 ![Gliding off Skarn over the archipelago](screenshots/1-glide-over-the-ring.jpg)
 
