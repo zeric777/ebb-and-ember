@@ -122,6 +122,24 @@ void main() {
   float under = smoothstep(uSea, uSea - 5.0, vWorld.y);
   float web = pow(1.0 - abs(vnoise(vWorld.xz * 0.5 + uTime * 0.35) - vnoise(vWorld.xz * 0.5 - uTime * 0.3 + 7.0)), 10.0);
   lit += albedo * uSunColor * web * step(vWorld.y, uSea) * (1.0 - under) * 0.5;
+  // Pools the ebb forgot: still water in the hollows of the bank, holding the sky.
+  float shelf = smoothstep(1.5, 1.0, vWorld.y) * smoothstep(uSea + 0.03, uSea + 0.2, vWorld.y) * smoothstep(0.975, 0.99, smoothed.y);
+  if (shelf > 0.0) {
+    float hollow = vnoise(vWorld.xz * 0.13 + 3.0) * 0.66 + vnoise(vWorld.xz * 0.41) * 0.26 + vnoise(vWorld.xz * 1.9) * 0.08;
+    shelf *= 1.0 - 0.75 * smoothstep(110.0, 320.0, distance(vWorld, uEye));
+    float pool = smoothstep(0.635, 0.655, hollow) * shelf;
+    lit *= 1.0 - smoothstep(0.55, 0.635, hollow) * shelf * 0.26;
+    vec3 v = normalize(uEye - vWorld);
+    vec2 stir = vec2(vnoise(vWorld.xz * 2.3 + uTime * 0.5), vnoise(vWorld.xz * 2.3 - uTime * 0.4 + 5.0)) - 0.5;
+    vec3 up = normalize(vec3(stir.x * 0.05, 1.0, stir.y * 0.05));
+    vec3 r = reflect(-v, up);
+    r.y = abs(r.y);
+    float fresnel = 0.05 + 0.95 * pow(1.0 - max(dot(up, v), 0.0), 4.0);
+    float brim = smoothstep(0.655, 0.7, hollow);
+    vec3 still = mix(lit * mix(vec3(0.8, 0.98, 0.94), vec3(0.36, 0.86, 0.86), brim), skyBase(r), clamp(0.2 + fresnel, 0.0, 0.92));
+    still += uSunColor * pow(max(dot(r, uSunDir), 0.0), 260.0) * 2.0;
+    lit = mix(lit, still, pool);
+  }
   color = vec4(haze(lit, vWorld), 1.0);
 }`;
 
@@ -196,18 +214,30 @@ void main() {
   vec2 xz = mod(aSeed.xy * uSpan - uCenter, uSpan) - uSpan * 0.5 + uCenter;
   vec4 ground = textureLod(uColors, xz / 2560.0 + 0.5, 0.0);
   float d = distance(xz, uCenter) / (uSpan * 0.5);
-  float tall = (0.2 + aSeed.z * 0.4) * smoothstep(1.2, 4.5, distance(xz, uEye.xz)) * smoothstep(0.25, 0.7, ground.a - aSeed.w * 0.22) * (1.0 - smoothstep(0.72, 1.0, d));
+  float tall = (0.2 + aSeed.z * 0.4) * smoothstep(0.6, 2.4, distance(xz, uEye.xz)) * smoothstep(0.25, 0.7, ground.a - aSeed.w * 0.22) * (1.0 - smoothstep(0.72, 1.0, d));
   float a = aSeed.w * 6.283;
   vec3 p = vec3(xz.x, groundAt(xz) - 0.05, xz.y);
-  p.xz += vec2(sin(a), cos(a)) * aBlade.x * (0.045 + d * 0.09);
+  // Blades are fine at your feet and broaden with distance, so far meadows stay full, not noisy.
+  float tuft = vnoise(xz * 0.35 + 40.0);
+  tall *= 0.65 + tuft * 0.75;
+  float breadth = 0.016 + distance(xz, uEye.xz) * 0.0017;
+  float pick = fract(aSeed.x * 91.7 + aSeed.y * 37.3);
+  bool bloom = pick > 1.0 - 0.035 * smoothstep(0.5, 0.75, vnoise(xz * 0.09 + 9.0));
+  if (bloom) {
+    tall *= 1.25;
+    breadth = aBlade.y > 0.6 && aBlade.y < 0.9 ? breadth + 0.045 + min(distance(xz, uEye.xz) * 0.005, 0.1) : breadth * 0.7;
+  }
+  p.xz += vec2(sin(a), cos(a)) * aBlade.x * breadth;
   float gust = 0.35 + 0.65 * vnoise(xz * 0.07 - uWind * uTime * 0.5);
   vec2 away = xz - uWalker.xz;
   float near = 1.0 - smoothstep(0.2, 1.3, length(away));
-  p.xz += (uWind * gust * 0.42 + vec2(sin(a * 3.0), cos(a * 5.0)) * 0.16) * aBlade.y * tall + away * near * aBlade.y * 0.7;
+  float curve = aBlade.y * aBlade.y;
+  p.xz += (uWind * gust * 0.5 + vec2(sin(a * 3.0), cos(a * 5.0)) * 0.42) * curve * tall + away * near * curve * 0.7;
   p.y += aBlade.y * tall * (1.0 - near * 0.5);
   vWorld = p;
   vTip = aBlade.y;
-  vTint = linear(ground.rgb) * (0.85 + aSeed.z * 0.4);
+  vTint = linear(ground.rgb) * (0.8 + aSeed.z * 0.4) * mix(vec3(0.9, 1.0, 0.85), vec3(1.2, 1.08, 0.8), tuft);
+  if (bloom && aBlade.y > 0.5) vTint = pick > 0.99 ? vec3(0.75, 0.68, 0.6) : pick > 0.98 ? vec3(0.75, 0.42, 0.05) : vec3(0.62, 0.2, 0.32);
   gl_Position = tall < 0.05 ? vec4(2.0, 2.0, 2.0, 1.0) : uViewProjection * vec4(p, 1.0);
 }`;
 

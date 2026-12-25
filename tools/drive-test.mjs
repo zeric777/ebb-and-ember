@@ -7,13 +7,14 @@ import { createWalls } from '../game/src/world/collision.js';
 import { LANDMARK_WALLS } from '../game/src/world/landmarks.js';
 import { scatterProps } from '../game/src/world/props.js';
 import { createRouteFinder } from '../game/src/world/route.js';
+import { scatterShore } from '../game/src/world/shore.js';
 import { createTerrain } from '../game/src/world/terrain.js';
 import { createTide } from '../game/src/world/tide.js';
 
 const STEP = 1 / 60, LIMIT = 420;
 const terrain = createTerrain(), quest = createQuest(terrain), props = scatterProps(terrain);
 const walls = createWalls([
-  ...props.walls, ...quest.lamps.map((l) => [l.x, l.z, 0.7]), ...quest.beacons.map((b) => [b.footAt[0], b.footAt[2], 1.4]),
+  ...props.walls, ...scatterShore(terrain).walls, ...quest.lamps.map((l) => [l.x, l.z, 0.7]), ...quest.beacons.map((b) => [b.footAt[0], b.footAt[2], 1.4]),
   ...BEACONS.flatMap((b) => LANDMARK_WALLS[b.id].map(([x, z, r]) => [b.x + x * LANDMARK_SCALE, b.z + z * LANDMARK_SCALE, r * LANDMARK_SCALE])),
 ]);
 let failed = 0;

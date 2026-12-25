@@ -1,6 +1,7 @@
 // Draws one frame: two shadow maps, then the scene (sky, ground, props, grass, sea, glows) into a
 // multisampled HDR target, then bloom and the final grade. It is told everything through `frame`.
 import { WORLD } from '../config.js';
+import { SHORE_SMALL } from '../world/shore.js';
 import { COLOR_SIZE } from '../world/terrain.js';
 import { bindMeshAttributes, createBuffer, createColorTarget, createProgram, createSceneTarget, createShadowTarget, createTexture, openContext, uploadMesh } from './gl.js';
 import { createRandom, frustumPlanes, invert, lookAt, multiply, orthographic, perspective, sphereVisible } from './math.js';
@@ -9,7 +10,7 @@ import * as S from './shaders.js';
 
 const CHUNK = 32;
 const SECTOR = 256;
-const GRASS = { blades: 90000, span: 110 };
+const GRASS = { blades: 90000, fields: [{ span: 48, ahead: 16, blades: 90000 }, { span: 150, ahead: 58, blades: 80000 }] };
 const SHADOW = { size: 2048, near: 62, far: 330, depth: 900 };
 const MAX_GLOWS = 5000;
 const LAMPS = 10;
@@ -99,7 +100,7 @@ export function createRenderer(canvas, terrain, propModels, propItems) {
   gl.enableVertexAttribArray(0);
   gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
   gl.vertexAttribDivisor(0, 1);
-  createBuffer(gl, new Float32Array([-1, 0, 1, 0, -0.6, 0.55, 0.6, 0.55, 0, 1]));
+  createBuffer(gl, new Float32Array([-1, 0, 1, 0, -0.85, 0.38, 0.85, 0.38, -0.5, 0.74, 0.5, 0.74, 0, 1]));
   gl.enableVertexAttribArray(1);
   gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 0, 0);
 
@@ -145,7 +146,7 @@ export function createRenderer(canvas, terrain, propModels, propItems) {
       gl.vertexAttribDivisor(3 + k, 1);
     }
     gl.bindVertexArray(null);
-    return { vao, count: mesh.count, instances: items.length, center, radius, small: ['bush', 'rock', 'reeds'].includes(items[0].prop) };
+    return { vao, count: mesh.count, instances: items.length, center, radius, small: ['bush', 'rock', 'reeds', ...SHORE_SMALL].includes(items[0].prop) };
   });
 
   const beamMesh = uploadMesh(gl, new MeshBuilder().tube(Array.from({ length: 13 }, (_, i) => [0, 0, i / 12]), (t) => 0.004 + t * 0.055, 20, '#ffffff'));
@@ -271,9 +272,13 @@ export function createRenderer(canvas, terrain, propModels, propItems) {
     drawSolids(frame, planes, eye, 2600);
     programs.terrain.use(shared);
     drawChunks(programs.terrain, planes, eye, 4000);
-    programs.grass.use({ ...shared, uSpan: GRASS.span, uCenter: frame.grassCenter, uWalker: frame.focus });
+    // Two fields share the same blades: one thick round the lens, one thin and wide out to the trees.
     gl.bindVertexArray(grassVao);
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 5, GRASS.blades);
+    for (const field of GRASS.fields) {
+      const { yaw } = frame.camera;
+      programs.grass.use({ ...shared, uSpan: field.span, uCenter: [eye[0] + Math.sin(yaw) * field.ahead, eye[2] + Math.cos(yaw) * field.ahead], uWalker: frame.focus });
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 7, field.blades);
+    }
 
     gl.depthFunc(gl.LEQUAL);
     gl.depthMask(false);

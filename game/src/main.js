@@ -1,28 +1,33 @@
 // Boot and the loop. The world is built once; after that the simulation advances in fixed 1/60 s
 // steps and one frame is composed from its state: figures, lamps, beams, motes, then the overlay.
 import { CART, REACH, STEP } from './config.js';
-import { clamp, multiply, pose, smoothstep } from './engine/math.js';
-import { createRenderer } from './engine/renderer.js';
-import { createSoundscape } from './audio/soundscape.js';
-import { createEffects } from './play/effects.js';
+// The journey: who travels and in what, the task, the tide, the roads it opens, the chart, who lives there.
+import { createWalker } from './play/walker.js';
+import { createSailCart } from './play/sail-cart.js';
+import { createQuest, questFixtures } from './play/quest.js';
+import { createTide } from './world/tide.js';
+import { createRouteFinder } from './world/route.js';
+import { createChart } from './ui/chart.js';
+import { createShoreLife } from './play/shore-life.js';
+import { createHud } from './ui/hud.js';
+// The archipelago itself.
+import { BEACONS, CART_START, LANDMARK_SCALE, START } from './world/atlas.js';
+import { LANDMARK_MODELS, LANDMARK_WALLS } from './world/landmarks.js';
+import { createTerrain } from './world/terrain.js';
+import { advanceHour, daylightAt } from './world/daylight.js';
+import { createWalls } from './world/collision.js';
+import { scatterShore, SHORE_MODELS } from './world/shore.js';
+// How it is steered, seen and heard.
 import { createFollowCamera } from './play/follow-camera.js';
 import { createInput } from './play/input.js';
 import { createFigures, poseKeeper } from './play/models.js';
-import { createQuest, questFixtures } from './play/quest.js';
-import { createSailCart } from './play/sail-cart.js';
-import { createWalker } from './play/walker.js';
-import { SCENES, stageScene } from './shots.js';
-import { createChart } from './ui/chart.js';
-import { createHud } from './ui/hud.js';
-import { BEACONS, CART_START, LANDMARK_SCALE, START } from './world/atlas.js';
-import { createWalls } from './world/collision.js';
-import { advanceHour, daylightAt } from './world/daylight.js';
-import { buildMesh, rgb } from './engine/mesh-builder.js';
-import { LANDMARK_MODELS, LANDMARK_WALLS } from './world/landmarks.js';
+import { createEffects } from './play/effects.js';
 import { PROP_MODELS, scatterProps } from './world/props.js';
-import { createRouteFinder } from './world/route.js';
-import { createTerrain } from './world/terrain.js';
-import { createTide } from './world/tide.js';
+import { createRenderer } from './engine/renderer.js';
+import { createSoundscape } from './audio/soundscape.js';
+import { SCENES, stageScene } from './shots.js';
+import { buildMesh, rgb } from './engine/mesh-builder.js';
+import { clamp, multiply, pose, smoothstep } from './engine/math.js';
 
 const $ = (id) => document.getElementById(id);
 const linear = (hex, k = 1) => rgb(hex).map((v) => v ** 2.2 * k);
@@ -33,10 +38,13 @@ function boot() {
   const terrain = createTerrain();
   const quest = createQuest(terrain);
   const props = scatterProps(terrain);
+  const shore = scatterShore(terrain);
+  const life = createShoreLife(terrain);
   const canvas = $('world');
-  const renderer = createRenderer(canvas, terrain, PROP_MODELS, [...props.items, ...questFixtures(quest, pose)]);
+  const renderer = createRenderer(canvas, terrain, { ...PROP_MODELS, ...SHORE_MODELS }, [...props.items, ...shore.items, ...questFixtures(quest, pose)]);
   const walls = createWalls([
     ...props.walls,
+    ...shore.walls,
     ...quest.lamps.map((l) => [l.x, l.z, 0.7]),
     ...quest.beacons.map((b) => [b.footAt[0], b.footAt[2], 1.4]),
     ...BEACONS.flatMap((b) => LANDMARK_WALLS[b.id].map(([x, z, r]) => [b.x + x * LANDMARK_SCALE, b.z + z * LANDMARK_SCALE, r * LANDMARK_SCALE])),
@@ -57,6 +65,7 @@ function boot() {
   const game = { screen: 'loading', riding: false, route: null, routeAge: 99, offer: null, lantern: [0, 0, 0], footfall: 0, slow: 0, quality: 1, marker: null };
   const world = { terrain, walls, tide, gifts: quest.gifts, sea: 0, time: 0 };
   tide.refresh(clock.time);
+  life.settle(tide);
   walker.y = terrain.height(walker.x, walker.z);
   cart.y = terrain.height(cart.x, cart.z);
 
@@ -136,10 +145,14 @@ function boot() {
     if (input.pressed('chart')) return openChart();
     if (input.pressed('mute')) hud.toast(sound.toggleMute() ? 'Sound off' : 'Sound on', '', 1.5);
     const at = rider();
-    game.offer = quest.offer(at.x, at.z);
+    game.offer = quest.offer(at.x, at.z) ?? (game.riding ? null : life.offer(at.x, at.z));
     const byCart = !game.riding && Math.hypot(cart.x - walker.x, cart.z - walker.z) < CART.mountRange;
     if (input.pressed('use')) {
-      if (game.offer && game.offer.type !== 'none') quest.act(game.offer, clock.time);
+      if (game.offer?.type === 'chat') {
+        const said = life.chat(game.offer.folk, tide, quest);
+        hud.talk(said.name, said.line);
+        sound.play(said.gift ? 'refill' : 'talk');
+      } else if (game.offer && game.offer.type !== 'none') quest.act(game.offer, clock.time);
       else if (game.riding) leave();
       else if (byCart) board();
     }
@@ -161,6 +174,7 @@ function boot() {
     tide.step(dt, clock.time);
     world.sea = tide.level;
     world.time = clock.time;
+    life.step(dt, tide, rider(), clock.time);
     if (!frozen) {
       if (game.riding) {
         cart.step(dt, { throttle: control.y, steer: control.x }, world);
@@ -280,6 +294,8 @@ function boot() {
       }
     }
 
+    life.collect(solids, eye, time);
+
     // The laid course: motes strung along the next stretch of road.
     if (game.route && !quest.closed) {
       let gap = 0, reach = 0;
@@ -309,8 +325,7 @@ function boot() {
 
     const focus = [walker.x, walker.y + 1, walker.z];
     const matrix = renderer.render({
-      time, daylight, tide, solids, glows, beams, lamps, focus, quality: game.quality,
-      camera, grassCenter: [camera.eye[0] + Math.sin(camera.yaw) * 34, camera.eye[2] + Math.cos(camera.yaw) * 34],
+      time, daylight, tide, solids, glows, beams, lamps, focus, quality: game.quality, camera,
     });
     placeMarker(matrix);
   }
@@ -430,7 +445,8 @@ function boot() {
     const playing = game.screen === 'play';
     if (playing) actions();
     accumulator += dt;
-    let jump = input.pressed('jump');
+    // On a fast screen some frames hold no step: leave the press waiting for one that does.
+    let jump = accumulator >= STEP && input.pressed('jump');
     while (accumulator >= STEP) {
       simulate(STEP, playing ? { x: input.axisX(), y: input.axisY(), yaw: camera.yaw, sprint: input.held.sprint, jump, holdJump: input.held.jump } : { x: 0, y: 0, yaw: camera.yaw });
       jump = false;
@@ -457,6 +473,7 @@ function boot() {
     if (params.has('look')) scene.look = params.get('look').split(',').map(Number);
     const control = { ...stageScene(scene, { quest, walker, cart, camera, clock, tide, terrain }), yaw: scene.yaw };
     game.riding = scene.riding;
+    life.settle(tide);
     camera.jumpTo(rider());
     camera.distance = scene.riding ? 13 : 7;
     camera.lift = scene.riding ? 3 : 1.95;
@@ -467,8 +484,16 @@ function boot() {
       camera.step(STEP, rider(), still, terrain, tide.level);
       figures.poseWick([], walker, { time: clock.time, dt: STEP, seat: null, tide, lit: true, gliding: walker.gliding });
     }
-    game.route = finder.find(walker.x, walker.z, quest.goal, tide.level);
     quest.events.length = 0;
+    if (scene.kindle) {
+      // Light the beacon he stands at, as the E key would, and hold the moment just after.
+      quest.act(quest.offer(walker.x, walker.z), clock.time);
+      handleEvents();
+      for (let t = 0; t < 0.45; t += STEP) simulate(STEP, { x: 0, y: 0, yaw: scene.yaw });
+      camera.shake = 0;
+      camera.place(terrain, tide.level);
+    }
+    game.route = finder.find(walker.x, walker.z, quest.goal, tide.level);
     chart.repaint(tide.level);
     show(scene.screen ?? 'play');
     let painted = 0;
@@ -484,7 +509,7 @@ function boot() {
   }
 
   const shot = new URLSearchParams(window.location.search).get('shot');
-  window.__game = { quest, walker, cart, camera, clock, tide, terrain, game, simulate, REACH };
+  window.__game = { quest, walker, cart, camera, clock, tide, terrain, game, life, simulate, REACH };
   if (shot && SCENES[shot]) return runShot(shot);
   chart.repaint(tide.level);
   try {

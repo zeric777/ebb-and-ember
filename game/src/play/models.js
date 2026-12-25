@@ -5,7 +5,7 @@ import { buildMesh } from '../engine/mesh-builder.js';
 
 const SKIN = '#e8b98f', BOOT = '#3b2d2a', WOOD = '#7b573c';
 
-function coatedFigure(coat, hat, scarf, pack) {
+export function coatedFigure(coat, hat, scarf, pack) {
   return buildMesh((m) => {
     m.lathe(0, 0, [[0.5, 0.37], [0.92, 0.29], [1.34, 0.25], [1.5, 0.13]], 9, coat);
     m.lathe(0, 0, [[0.98, 0.3], [1.05, 0.3]], 9, BOOT);
@@ -21,11 +21,11 @@ function coatedFigure(coat, hat, scarf, pack) {
   });
 }
 
-const leg = buildMesh((m) => {
+export const leg = buildMesh((m) => {
   m.box(0, -0.62, 0, 0.17, 0.62, 0.19, '#46546b');
   m.box(0, -0.74, 0.05, 0.2, 0.26, 0.34, BOOT);
 });
-const arm = (coat) => buildMesh((m) => {
+export const arm = (coat) => buildMesh((m) => {
   m.box(0, -0.5, 0, 0.14, 0.52, 0.15, coat, 1.15);
   m.box(0, -0.6, 0, 0.11, 0.11, 0.12, SKIN);
 });

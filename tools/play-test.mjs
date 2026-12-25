@@ -108,6 +108,9 @@ try {
   await read('__game.quest.lit = false; __game.quest.flame = 0; 0');
   await wait(200); await tap('KeyE');
   check('takes the ember back from it', await read('__game.quest.lit && __game.quest.flame > 60'));
+  await read('(() => { const { life, walker, terrain, quest, cart } = __game; const f = life.folk[0]; cart.x = f.x + 40; Object.assign(walker, { x: f.x + 1.5, z: f.z, y: terrain.height(f.x + 1.5, f.z), vx: 0, vz: 0 }); quest.oil = 1; })()');
+  await wait(300); await tap('KeyE');
+  check('a cockler talks and shares oil', await read("__game.quest.oil === 2 && document.getElementById('talk').classList.contains('show')"), await read("document.getElementById('talk-line').textContent"));
 
   }
 
