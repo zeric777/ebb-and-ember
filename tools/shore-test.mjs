@@ -1,5 +1,6 @@
 // Runs two whole tides over the shore without a browser: do the cocklers work the ebb and get home dry,
-// do the birds lift and settle, do the skiffs float and ground, does a talk give its one flask of oil?
+// do the birds lift and settle, do the skiffs float and ground, does a talk give its one flask of oil,
+// and does the sea close and open a road at the moment the task panel said it would?
 import { createShoreLife } from '../game/src/play/shore-life.js';
 import { createTerrain } from '../game/src/world/terrain.js';
 import { createTide } from '../game/src/world/tide.js';
@@ -45,6 +46,18 @@ check('birds lift when passed', flock.birds.every((b) => b.flying));
 run(30);
 check('and settle again', flock.birds.every((b) => !b.flying));
 check('nothing lost its numbers', [...life.folk, ...life.flocks.flatMap((f) => f.birds)].every((p) => [p.x, p.y, p.z, p.yaw].every(Number.isFinite)));
+
+// The task panel promises how long a road stays open: it must shut, and open again, just when it says.
+for (const brink of [-0.3, 0.9]) {
+  for (const change of ['first', 'second']) {
+    const over = tide.level > brink, promised = tide.untilPast(brink);
+    run(promised - 1.5);
+    const held = (tide.level > brink) === over;
+    run(3);
+    check(`water passes ${brink} m on time, ${change} way`, held && (tide.level > brink) !== over, `after ${promised} s`);
+  }
+}
+check('a road above every tide never shuts', tide.untilPast(3) === Infinity);
 
 const quest = { oil: 1, oilCapacity: () => 3 }, person = life.folk[0];
 check('offers a talk', life.offer(person.x + 1, person.z)?.folk === person);

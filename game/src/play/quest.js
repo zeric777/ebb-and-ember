@@ -59,6 +59,13 @@ export function createQuest(terrain) {
   Object.assign(quest, {
     glassCount: () => quest.glass.filter((g) => g.taken).length,
     beaconCount: () => beacons.filter((b) => b.lit).length,
+    /** How much of the archipelago has been found so far, each as [found, there to find]. */
+    tally: () => ({
+      shores: [quest.explored.size, ISLANDS.length],
+      lamps: [quest.lamps.filter((l) => l.lit).length, quest.lamps.length],
+      wrecks: [quest.glass.filter((g) => g.wreck && g.taken).length, WRECKS.length],
+      glass: [quest.glassCount(), quest.glass.length],
+    }),
     capacity: () => (FLAME.seconds + Math.floor(quest.glassCount() / 4) * FLAME.glassBonus) * (quest.gifts.has('oil') ? FLAME.oilBonus : 1),
     oilCapacity: () => FLAME.oil + Math.floor(quest.glassCount() / 12),
     beacon: (id) => beacons.find((b) => b.id === id),

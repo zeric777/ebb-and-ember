@@ -14,11 +14,15 @@ kbd { display: inline-block; min-width: 1.75em; padding: 0.08em 0.45em; border-r
 
 #hud { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.4s; text-shadow: 0 1px 5px rgba(8, 20, 30, 0.75); }
 [data-screen="play"] #hud { opacity: 1; }
-#task { position: absolute; left: 24px; top: 22px; width: 350px; padding: 14px 18px 15px; border-radius: 14px; background: var(--sea); }
+#task { position: absolute; left: 24px; top: 22px; width: 366px; padding: 14px 18px 15px; border-radius: 14px; background: var(--sea); }
 #task header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 #task h2 { font-size: 25px; line-height: 1.15; }
 #task-route { margin-top: 5px; font-size: 16px; opacity: 0.88; }
 #task-count { font-weight: 700; font-size: 18px; }
+#tally { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 22px; margin-top: 11px; padding-top: 10px; border-top: 1px solid rgba(255, 246, 224, 0.28); }
+#tally div { display: flex; justify-content: space-between; }
+#tally dt { opacity: 0.88; }
+#tally dd { font-weight: 700; color: #ffd98a; }
 #ring { display: flex; gap: 8px; }
 #ring i { width: 17px; height: 17px; border-radius: 50%; border: 2px solid rgba(255, 246, 224, 0.65); }
 #ring i.lit { background: var(--lamp); border-color: #fffaf0; box-shadow: 0 0 11px var(--lamp); }
@@ -28,7 +32,7 @@ kbd { display: inline-block; min-width: 1.75em; padding: 0.08em 0.45em; border-r
 #marker { position: absolute; left: 0; top: 0; display: none; }
 #marker.show { display: block; }
 #marker i { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border: 3px solid #fffaf0; border-radius: 50% 50% 50% 0; rotate: -45deg; background: var(--lamp); }
-#marker span { position: absolute; top: -40px; left: 0; translate: -50% 0; white-space: nowrap; font-weight: 700; font-size: 17px; }
+#marker span { position: absolute; top: -48px; left: 0; translate: -50% 0; padding: 1px 12px 2px; border-radius: 14px; background: var(--sea); white-space: nowrap; font-weight: 700; font-size: 17px; }
 #ember { position: absolute; left: 50%; bottom: 26px; width: 380px; transform: translateX(-50%); font-size: 16px; }
 #ember > p:first-child { display: flex; gap: 16px; margin-bottom: 6px; }
 #ember b { flex: 1; font-size: 18px; }
@@ -42,12 +46,13 @@ kbd { display: inline-block; min-width: 1.75em; padding: 0.08em 0.45em; border-r
 #weather { position: absolute; right: 24px; bottom: 22px; width: 190px; text-align: center; font-size: 15px; }
 #dial { width: 132px; height: 132px; }
 #prompt { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); padding: 9px 17px; border-radius: 24px; background: var(--sea); font-size: 18px; white-space: nowrap; opacity: 0; transition: opacity 0.15s; }
+#hud:has(#talk.show) #prompt { bottom: 240px; }
 #prompt kbd { margin-right: 10px; }
 #prompt.show, #toast.show, #talk.show { opacity: 1; }
-#toast { position: absolute; left: 50%; top: 17%; transform: translateX(-50%); width: min(620px, 80vw); text-align: center; opacity: 0; transition: opacity 0.5s; }
+#toast { position: absolute; left: 53%; top: 17%; transform: translateX(-50%); width: min(620px, 80vw); text-align: center; opacity: 0; transition: opacity 0.5s; }
 #toast h3 { font-size: 38px; line-height: 1.1; }
 #toast p { margin-top: 6px; font-size: 19px; }
-#talk { position: absolute; left: 50%; bottom: 205px; transform: translateX(-50%); width: min(600px, 80vw); padding: 15px 22px; border-radius: 14px; background: var(--sea); opacity: 0; transition: opacity 0.3s; }
+#talk { position: absolute; left: 50%; bottom: 116px; transform: translateX(-50%); width: min(600px, 80vw); padding: 13px 22px 14px; border-radius: 14px; background: var(--sea); opacity: 0; transition: opacity 0.3s; }
 #talk b { color: #ffd98a; }
 #talk p { font-size: 19px; }
 

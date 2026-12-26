@@ -181,7 +181,7 @@ export function createRenderer(canvas, terrain, propModels, propItems) {
     }
   }
 
-  function drawSolids(frame, planes, eye, reach) {
+  function drawSolids(frame, planes, eye, reach, shadows = false) {
     for (const b of batches) {
       const d = Math.hypot(b.center[0] - eye[0], b.center[2] - eye[2]) - b.radius;
       if (d > (b.small ? Math.min(reach, 420) : reach) || !sphereVisible(planes, ...b.center, b.radius)) continue;
@@ -190,7 +190,7 @@ export function createRenderer(canvas, terrain, propModels, propItems) {
     }
     for (const s of frame.solids) {
       const m = s.matrix;
-      if (!sphereVisible(planes, m[12], m[13], m[14], s.radius ?? 6)) continue;
+      if ((shadows && s.airy) || !sphereVisible(planes, m[12], m[13], m[14], s.radius ?? 6)) continue;
       const mesh = meshOf(s.builder);
       gl.bindVertexArray(mesh.vao);
       for (let k = 0; k < 4; k += 1) gl.vertexAttrib4f(3 + k, m[k * 4], m[k * 4 + 1], m[k * 4 + 2], m[k * 4 + 3]);
@@ -221,7 +221,7 @@ export function createRenderer(canvas, terrain, propModels, propItems) {
     programs.terrainDepth.use({ uViewProjection: matrix, uHeights: heightMap });
     drawChunks(programs.terrainDepth, planes, eye, 900);
     programs.solidDepth.use({ uViewProjection: matrix, uTime: frame.time, uWind: wind });
-    drawSolids(frame, planes, eye, 900);
+    drawSolids(frame, planes, eye, 900, true);
   }
 
   function screenPass(program, target, values) {

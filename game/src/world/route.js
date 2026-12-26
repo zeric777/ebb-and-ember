@@ -3,6 +3,8 @@
 import { BEACONS, LANDMARK_SCALE, placeOf } from './atlas.js';
 import { LANDMARK_WALLS } from './landmarks.js';
 
+/** Water this deep over a road closes it to wheels and boots. */
+export const FORD = 0.4;
 const DROWNED_COST = 2.6;
 const ROUND = [30, 36, 42, 50];
 
@@ -37,7 +39,7 @@ export function createRouteFinder(terrain) {
     const total = [0];
     for (let i = 1; i < edge.wet.length; i += 1) {
       const [a, b] = [edge.way.points[i - 1], edge.way.points[i]];
-      total.push(total[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1]) * (edge.wet[i] < sea - 0.4 ? DROWNED_COST : 1));
+      total.push(total[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1]) * (edge.wet[i] < sea - FORD ? DROWNED_COST : 1));
     }
     return total;
   }
@@ -51,7 +53,7 @@ export function createRouteFinder(terrain) {
     return best;
   }
 
-  /** The points to follow from x, z to the place `goal`, its length and how much of it is under water. */
+  /** The points to follow from x, z to the place `goal`, its length, how much is under water, its lowest step. */
   function find(x, z, goal, sea) {
     const start = nearestOnWays(x, z);
     const priced = edges.map((edge) => costs(edge, sea));
@@ -75,24 +77,25 @@ export function createRouteFinder(terrain) {
         if (!open.has(next) || open.get(next).cost > cost) open.set(next, { cost, path: [...reached.path, forward ? [e, 0, last] : [e, last, 0]] });
       });
     }
-    return { points: [[x, z], placeOf(goal)], length: 0, wet: 0 };
+    return { points: [[x, z], placeOf(goal)], length: 0, wet: 0, lowest: 99 };
   }
 
   function expand(path, x, z, sea, goal) {
     let points = [[x, z]];
-    let length = 0, wet = 0;
+    let length = 0, wet = 0, lowest = 99;
     for (const [e, from, to] of path) {
       const step = from <= to ? 1 : -1;
       for (let i = from; i !== to + step; i += step) {
         const p = edges[e].way.points[i], q = points[points.length - 1];
         const d = Math.hypot(p[0] - q[0], p[1] - q[1]);
         length += d;
-        if (edges[e].wet[i] < sea - 0.4) wet += d;
+        if (edges[e].wet[i] < sea - FORD) wet += d;
+        lowest = Math.min(lowest, edges[e].wet[i]);
         points.push(p);
       }
     }
     for (const b of BEACONS) points = skirt(points, b, b.id === goal);
-    return { points, length, wet };
+    return { points, length, wet, lowest };
   }
 
   return { find };

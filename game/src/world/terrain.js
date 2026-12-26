@@ -165,7 +165,21 @@ export function createTerrain() {
     if (profile[i] < 3) h = Math.max(h, Math.min(profile[i], 1.2) - 0.1 - Math.max(0, d - 9) * 0.2 - Math.max(0, d - 22) * 0.3);
     heights[i] = h;
   }
+  easeHighBanks();
   levelPads(PAD.inner + 5);
+
+  /** The cuts above and below a mountain road are steep for this grid and would stand up as teeth. */
+  function easeHighBanks() {
+    for (let pass = 0; pass < 4; pass += 1) {
+      const was = heights.slice();
+      for (let i = N; i < heights.length - N; i += 1) {
+        const d = wayDistance[i];
+        if (d < 6.5 || d > 36 || was[i] < 24) continue;
+        const beside = was[i - 1] + was[i + 1] + was[i - N] + was[i + N], corners = was[i - N - 1] + was[i - N + 1] + was[i + N - 1] + was[i + N + 1];
+        heights[i] = was[i] * 0.25 + beside * 0.125 + corners * 0.0625;
+      }
+    }
+  }
 
   function normal(x, z) {
     const e = 3;
@@ -210,7 +224,7 @@ export function createTerrain() {
             const band = Math.sin(h * 0.95 + noise2(x / 60, z / 60, 83)) * 0.5 + 0.5;
             c = mix3(c, mix3(rock, rgb('#e79a63'), band), smoothstep(0.05, 0.2, slope));
           } else c = mix3(c, rock, bare);
-          if (biome === 'alpine') c = mix3(c, TINT.snow, smoothstep(46, 74, h + patch * 16) * (1 - smoothstep(0.3, 0.48, slope)));
+          if (biome === 'alpine') c = mix3(c, TINT.snow, smoothstep(46, 74, h + patch * 16) * (1 - smoothstep(0.34, 0.52, slope) * smoothstep(12, 30, smoothRoad(x, z))));
           const beach = 1 - smoothstep(2.2, 3.7, h + patch * 0.8);
           if (biome !== 'marsh') c = mix3(c, TINT.sand, beach);
           c = mix3(c, TINT.damp, 1 - smoothstep(0.2, 1.8, h));

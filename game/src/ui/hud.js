@@ -132,8 +132,9 @@ export function createHud(quest, chart) {
     if (!info.route) return '';
     const metres = Math.round(info.route.length / 10) * 10;
     if (metres === 0) return '';
-    const wet = Math.round(info.route.wet / 10) * 10;
-    return wet > 20 ? `${metres} m by road, ${wet} m under water: sail, or wait for the ebb` : `${metres} m, dry all the way`;
+    const wet = Math.max(10, Math.round(info.route.wet / 10) * 10);
+    if (!info.roadOpen) return `${metres} m, ${wet} m of it under water: sail it, or wait ${clock(info.roadTurns)}`;
+    return `${metres} m, ${info.roadTurns < Infinity ? `the road stays dry for ${clock(info.roadTurns)}` : 'dry at any tide'}`;
   }
 
   function update(info, dt) {
@@ -145,13 +146,13 @@ export function createHud(quest, chart) {
     write($('task-title'), quest.closed ? 'The ring is closed' : quest.ready() ? 'Carry the ember home' : `Relight ${goal.name}`);
     write($('task-route'), quest.closed ? 'The sea is yours to wander' : describeRoute(info));
     write($('task-count'), `${quest.beaconCount()} / 7`);
+    for (const [kind, [found, all]] of Object.entries(quest.tally())) write($(`tally-${kind}`), `${found} / ${all}`);
     const share = quest.lit ? clamp(quest.flame / quest.capacity(), 0, 1) : 0;
     $('ember-fill').style.transform = `scaleX(${share.toFixed(3)})`;
     $('ember').classList.toggle('low', quest.lit && quest.flame < 20);
     $('ember').classList.toggle('out', !quest.lit);
     write($('ember-label'), quest.lit ? 'Ember' : 'Ember out');
     write($('oil'), '●'.repeat(quest.oil) + '○'.repeat(Math.max(0, quest.oilCapacity() - quest.oil)));
-    write($('glass'), `${quest.glassCount()} / ${quest.glass.length}`);
     write($('tide-label'), `${info.rising ? 'Flood' : 'Ebb'}, turns in ${clock(info.untilTurn)}`);
     const pace = info.riding ? `${Math.round(Math.abs(info.speed) * 3.6)} km/h   ${info.draw > 0.75 ? 'wind on the beam' : info.draw > 0.35 ? 'close to the wind' : 'head to wind, pedalling'}` : '';
     write($('pace'), pace);
@@ -169,7 +170,10 @@ export function createHud(quest, chart) {
     const marker = $('marker');
     marker.classList.toggle('show', Boolean(info.marker));
     if (info.marker) {
-      marker.style.transform = `translate(${info.marker.x.toFixed(1)}px, ${info.marker.y.toFixed(1)}px)`;
+      // A landmark behind the task panel is named just under it, not across it.
+      const panel = $('task'), hidden = info.marker.x < panel.offsetLeft + panel.offsetWidth + 130;
+      const y = hidden ? Math.max(info.marker.y, panel.offsetTop + panel.offsetHeight + 52) : info.marker.y;
+      marker.style.transform = `translate(${info.marker.x.toFixed(1)}px, ${y.toFixed(1)}px)`;
       marker.style.setProperty('--lamp', goal.color);
       write($('marker-text'), `${goal.name}  ${Math.round(info.marker.distance)} m`);
     }

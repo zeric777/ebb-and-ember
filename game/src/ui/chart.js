@@ -4,6 +4,7 @@ import { WORLD } from '../config.js';
 import { clamp, lerp, smoothstep } from '../engine/math.js';
 import { ISLANDS } from '../world/atlas.js';
 import { COLOR_SIZE } from '../world/terrain.js';
+import { drawLandmark } from './chart-icons.js';
 
 const SIZE = COLOR_SIZE;
 const ROWS_PER_STEP = 48;
@@ -241,7 +242,11 @@ export function createChart(terrain, quest) {
       g.fillStyle = INK;
       g.fillText(island.name, x, y);
     }
-    for (const b of quest.beacons) beaconMark(g, ...at(view, b.x, b.z), 13 * k, b, b.id === quest.goal, info.time);
+    for (const b of quest.beacons) {
+      const [x, y] = at(view, b.x, b.z);
+      beaconMark(g, x, y, 11.5 * k, b, b.id === quest.goal, info.time);
+      drawLandmark(g, b.id, x, y - (b.id === quest.goal ? 19 : 14) * k, 1.45 * k);
+    }
     arrow(g, ...at(view, info.x, info.z), info.yaw, 11 * k);
     drawRose(g, 74 * k, 78 * k, 46 * k, info.wind);
   }

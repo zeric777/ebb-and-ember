@@ -105,12 +105,18 @@ try {
   const lamp = await read(`(() => { const { quest, walker } = __game; const i = quest.lamps.findIndex((l) => !l.lit && l.y > 4); const l = quest.lamps[i]; Object.assign(walker, { x: l.x + 2, z: l.z, y: l.y, vx: 0, vz: 0 }); quest.lit = true; quest.flame = 50; quest.oil = 3; return i; })()`);
   await wait(300); await tap('KeyE');
   check('lights a waylamp for one oil', await read(`__game.quest.lamps[${lamp}].lit && __game.quest.oil === 2`));
+  await wait(100);
+  const shown = await read("['tally-lamps', 'task-route'].map((id) => document.getElementById(id).textContent)");
+  check('the panel counts it', shown[0] === `1 / ${await read('__game.quest.lamps.length')}`, shown[0]);
+  check('and says how long the road lasts', /^\d+ m, (the road stays dry for \d:\d\d|dry at any tide|\d+ m of it under water: sail it, or wait \d:\d\d)$/.test(shown[1]), shown[1]);
   await read('__game.quest.lit = false; __game.quest.flame = 0; 0');
   await wait(200); await tap('KeyE');
   check('takes the ember back from it', await read('__game.quest.lit && __game.quest.flame > 60'));
   await read('(() => { const { life, walker, terrain, quest, cart } = __game; const f = life.folk[0]; cart.x = f.x + 40; Object.assign(walker, { x: f.x + 1.5, z: f.z, y: terrain.height(f.x + 1.5, f.z), vx: 0, vz: 0 }); quest.oil = 1; })()');
   await wait(300); await tap('KeyE');
   check('a cockler talks and shares oil', await read("__game.quest.oil === 2 && document.getElementById('talk').classList.contains('show')"), await read("document.getElementById('talk-line').textContent"));
+  await wait(400);
+  check('words, prompt and ember bar keep apart', await read(`(() => { const box = (id) => document.getElementById(id).getBoundingClientRect(); const [talk, prompt, ember] = ['talk', 'prompt', 'ember'].map(box); return prompt.bottom <= talk.top && talk.bottom <= ember.top; })()`));
 
   }
 

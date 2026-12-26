@@ -6,7 +6,7 @@ import { createWalker } from './play/walker.js';
 import { createSailCart } from './play/sail-cart.js';
 import { createQuest, questFixtures } from './play/quest.js';
 import { createTide } from './world/tide.js';
-import { createRouteFinder } from './world/route.js';
+import { createRouteFinder, FORD } from './world/route.js';
 import { createChart } from './ui/chart.js';
 import { createShoreLife } from './play/shore-life.js';
 import { createHud } from './ui/hud.js';
@@ -23,6 +23,7 @@ import { createInput } from './play/input.js';
 import { createFigures, poseKeeper } from './play/models.js';
 import { createEffects } from './play/effects.js';
 import { PROP_MODELS, scatterProps } from './world/props.js';
+import { createClouds } from './world/clouds.js';
 import { createRenderer } from './engine/renderer.js';
 import { createSoundscape } from './audio/soundscape.js';
 import { SCENES, stageScene } from './shots.js';
@@ -40,6 +41,7 @@ function boot() {
   const props = scatterProps(terrain);
   const shore = scatterShore(terrain);
   const life = createShoreLife(terrain);
+  const clouds = createClouds();
   const canvas = $('world');
   const renderer = createRenderer(canvas, terrain, { ...PROP_MODELS, ...SHORE_MODELS }, [...props.items, ...shore.items, ...questFixtures(quest, pose)]);
   const walls = createWalls([
@@ -175,6 +177,7 @@ function boot() {
     world.sea = tide.level;
     world.time = clock.time;
     life.step(dt, tide, rider(), clock.time);
+    clouds.step(dt, tide);
     if (!frozen) {
       if (game.riding) {
         cart.step(dt, { throttle: control.y, steer: control.x }, world);
@@ -269,7 +272,9 @@ function boot() {
         const yaw = quest.closed ? Math.atan2(-b.light[0], 590 - b.light[2]) : time * 0.22 + b.x + turn;
         const rise = quest.closed ? -Math.atan2(330 - b.light[1], Math.max(60, Math.hypot(b.light[0], 590 - b.light[2]))) : -0.03;
         const length = quest.closed ? Math.hypot(b.light[0], 330 - b.light[1], 590 - b.light[2]) * 1.5 : 620;
-        beams.push({ matrix: pose(...b.light, yaw, rise, 0, Math.max(420, length)), color, strength: strength * (quest.closed ? 1.6 : 1) });
+        // Turning beams fan out over the sea; closing the ring draws each one tight towards the others.
+        const reach = Math.max(420, length), girth = reach * (quest.closed ? 0.4 : 1);
+        beams.push({ matrix: pose(...b.light, yaw, rise, 0, girth, girth, reach), color, strength: strength * (quest.closed ? 1.9 : 1) });
       }
     }
 
@@ -295,6 +300,7 @@ function boot() {
     }
 
     life.collect(solids, eye, time);
+    clouds.collect(solids);
 
     // The laid course: motes strung along the next stretch of road.
     if (game.route && !quest.closed) {
@@ -342,8 +348,9 @@ function boot() {
   }
 
   function overlayInfo() {
-    const at = rider();
+    const at = rider(), brink = (game.route?.lowest ?? 99) + FORD;
     return {
+      roadOpen: tide.level <= brink, roadTurns: tide.untilPast(brink),
       time: clock.time, x: at.x, z: at.z, yaw: at.yaw, look: camera.yaw, speed: at.speed, riding: game.riding, draw: cart.draw, cart, route: game.route, marker: game.marker, prompt: game.prompt,
       wind: tide.wind, tideShare: tide.share(), rising: tide.rising, untilTurn: tide.untilTurn(), miniZoom: game.riding ? 0.8 : 1.15,
     };

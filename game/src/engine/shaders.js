@@ -112,8 +112,9 @@ void main() {
   if (near > 0.0) {
     float grit = vnoise(vWorld.xz * 9.0) * 0.6 + vnoise(vWorld.xz * 23.0) * 0.4;
     float pebble = smoothstep(0.79, 0.86, vnoise(vWorld.xz * 4.3 + 11.0));
-    float ripple = sin((vWorld.x * 0.7 + vWorld.z * 1.9) * 3.2 + vnoise(vWorld.xz * 0.8) * 5.0) * smoothstep(3.2, 1.6, vWorld.y);
-    albedo *= 1.0 + near * ((grit - 0.5) * 0.42 + ripple * 0.075);
+    float phase = (vWorld.x * 0.7 + vWorld.z * 1.9) * 3.2 + vnoise(vWorld.xz * 0.8) * 5.0, combed = smoothstep(3.2, 1.6, vWorld.y) * near;
+    albedo *= 1.0 + near * (grit - 0.5) * 0.36 + sin(phase) * combed * 0.06;
+    n = normalize(n - vec3(0.7, 0.0, 1.9) * cos(phase) * combed * 0.07);
     albedo = mix(albedo, albedo * 0.62 + 0.03, pebble * near * 0.7);
   }
   float wet = smoothstep(uSea + 0.75, uSea + 0.1, vWorld.y);
@@ -122,21 +123,24 @@ void main() {
   float under = smoothstep(uSea, uSea - 5.0, vWorld.y);
   float web = pow(1.0 - abs(vnoise(vWorld.xz * 0.5 + uTime * 0.35) - vnoise(vWorld.xz * 0.5 - uTime * 0.3 + 7.0)), 10.0);
   lit += albedo * uSunColor * web * step(vWorld.y, uSea) * (1.0 - under) * 0.5;
+  vec3 v = normalize(uEye - vWorld);
+  // The strip the last wave ran over shines: wet sand gives back a little of the sky.
+  if (wet > 0.0 && vWorld.y > uSea) lit = mix(lit, skyBase(reflect(-v, smoothed)), wet * (0.05 + 0.5 * pow(1.0 - max(dot(smoothed, v), 0.0), 3.0)));
   // Pools the ebb forgot: still water in the hollows of the bank, holding the sky.
   float shelf = smoothstep(1.5, 1.0, vWorld.y) * smoothstep(uSea + 0.03, uSea + 0.2, vWorld.y) * smoothstep(0.975, 0.99, smoothed.y);
   if (shelf > 0.0) {
-    float hollow = vnoise(vWorld.xz * 0.13 + 3.0) * 0.66 + vnoise(vWorld.xz * 0.41) * 0.26 + vnoise(vWorld.xz * 1.9) * 0.08;
+    float hollow = vnoise(vWorld.xz * 0.13 + 3.0) * 0.68 + vnoise(vWorld.xz * 0.41) * 0.28 + vnoise(vWorld.xz * 1.9) * 0.04;
     shelf *= 1.0 - 0.75 * smoothstep(110.0, 320.0, distance(vWorld, uEye));
-    float pool = smoothstep(0.635, 0.655, hollow) * shelf;
-    lit *= 1.0 - smoothstep(0.55, 0.635, hollow) * shelf * 0.26;
-    vec3 v = normalize(uEye - vWorld);
+    float pool = smoothstep(0.638, 0.648, hollow) * shelf;
+    lit *= 1.0 - smoothstep(0.57, 0.638, hollow) * shelf * 0.3;
     vec2 stir = vec2(vnoise(vWorld.xz * 2.3 + uTime * 0.5), vnoise(vWorld.xz * 2.3 - uTime * 0.4 + 5.0)) - 0.5;
-    vec3 up = normalize(vec3(stir.x * 0.05, 1.0, stir.y * 0.05));
+    vec3 up = normalize(vec3(stir.x * 0.03, 1.0, stir.y * 0.03));
     vec3 r = reflect(-v, up);
     r.y = abs(r.y);
     float fresnel = 0.05 + 0.95 * pow(1.0 - max(dot(up, v), 0.0), 4.0);
-    float brim = smoothstep(0.655, 0.7, hollow);
-    vec3 still = mix(lit * mix(vec3(0.8, 0.98, 0.94), vec3(0.36, 0.86, 0.86), brim), skyBase(r), clamp(0.2 + fresnel, 0.0, 0.92));
+    float brim = smoothstep(0.648, 0.71, hollow);
+    vec3 bed = mix(lit, (uSkyLight * 0.6 + uSunColor * 0.2) * vec3(0.34, 0.5, 0.47), 0.65);
+    vec3 still = mix(bed * mix(vec3(0.95, 1.0, 0.98), vec3(0.5, 0.95, 0.95), brim), skyBase(r), clamp(0.3 + fresnel, 0.0, 0.92));
     still += uSunColor * pow(max(dot(r, uSunDir), 0.0), 260.0) * 2.0;
     lit = mix(lit, still, pool);
   }
@@ -182,6 +186,14 @@ void main() {
   vec3 n = normalize(vNormal);
   if (dot(n, uEye - vWorld) < 0.0) n = -n;
   vec3 albedo = linear(vColor.rgb);
+  if (vColor.a < -0.5) {
+    // Cloud: light soaks round it, the crown takes the sky and the hem the colour of the horizon.
+    float facing = dot(n, uSunDir) * 0.5 + 0.5;
+    float through = pow(max(dot(normalize(vWorld - uEye), uSunDir), 0.0), 6.0);
+    vec3 puff = uSunColor * (0.1 + 0.44 * facing * facing + 0.25 * through) + mix(uHorizon * 0.62, uSkyLight * 1.15, n.y * 0.5 + 0.5);
+    color = vec4(haze(puff * albedo, vWorld), 1.0);
+    return;
+  }
   vec3 lit = shade(albedo, n, vWorld, 0.25);
   float rim = pow(1.0 - max(dot(n, normalize(uEye - vWorld)), 0.0), 3.0);
   lit += albedo * uSkyLight * rim * 0.55;
@@ -306,8 +318,9 @@ void main() {
   // Two lines of foam that breathe in and out along every shore and sandbank.
   float ragged = vnoise(vWorld.xz * 0.55 + uTime * 0.12) * 0.75 + vnoise(vWorld.xz * 2.1 - uTime * 0.2) * 0.4;
   float swash = sin(depth * 4.4 - uTime * 0.95 + ragged * 2.4) * 0.5 + 0.5;
-  float foam = smoothstep(0.32, 0.02, depth + (ragged - 0.5) * 0.18) * 0.85;
-  foam += smoothstep(0.72, 0.98, swash) * smoothstep(1.7, 0.1, depth) * 0.6 * smoothstep(0.3, 0.7, ragged);
+  float lace = vnoise(vWorld.xz * 5.5 - uTime * 0.15);
+  float foam = smoothstep(0.3, 0.04, depth + (ragged - 0.5) * 0.2 + lace * 0.09) * 0.85;
+  foam += smoothstep(0.72, 0.98, swash) * smoothstep(1.7, 0.1, depth) * 0.6 * smoothstep(0.3, 0.7, ragged) * (0.55 + lace * 0.6);
   float crest = smoothstep(0.86, 1.05, vnoise(vWorld.xz * vec2(0.16, 0.37) + uWind * uTime * -0.5) * vnoise(vWorld.xz * 0.6 + uTime * 0.2) * 1.5);
   foam += crest * 0.35 * calm * smoothstep(3.0, 7.0, depth);
   foam *= mix(0.45, 1.0, exp(-far / 900.0));
@@ -318,7 +331,8 @@ void main() {
     c += uLampColor * s * 1.2 / (1.0 + dot(to, to) * 0.002);
   }
   float alpha = clamp(1.0 - exp(-depth * 0.75), 0.0, 1.0);
-  alpha = max(max(alpha * 0.96, foam), fresnel * smoothstep(0.0, 0.4, depth));
+  // The last film of each wave thins to nothing on the sand instead of ending in a cut edge.
+  alpha = max(max(alpha * 0.96, foam * smoothstep(0.0, 0.11, depth)), fresnel * smoothstep(0.0, 0.4, depth));
   color = vec4(haze(c, vWorld), alpha);
 }`;
 
@@ -362,7 +376,7 @@ void main() {
     float thick = smoothstep(0.5, 0.9, cloudFbm(p + uSunDir.xz * 0.16));
     vec3 lit = uSunColor * 0.42 + uSkyLight * 0.9 + uGlowColor * 0.35;
     vec3 shadow = uSkyLight * 0.75 + uHorizon * 0.32;
-    c = mix(c, mix(lit, shadow, thick), cover * 0.86 * smoothstep(0.015, 0.16, d.y));
+    c = mix(c, mix(lit, shadow, thick), cover * 0.5 * smoothstep(0.015, 0.16, d.y));
   }
   color = vec4(c, 1.0);
 }`;
